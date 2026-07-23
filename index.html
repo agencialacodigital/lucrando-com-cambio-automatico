@@ -882,6 +882,8 @@
   const WEBHOOK_URL = "https://n8n.lacodigital.com.br/webhook/lead-roni-isotton";
   // Link do grupo de WhatsApp — SUBSTITUA pelo link real do grupo antes de publicar
   const WHATSAPP_GROUP_URL = "https://chat.whatsapp.com/SEU-LINK-DO-GRUPO-AQUI";
+  // Identificador desta campanha no Supabase (tabela_2_participacoes.campanha_slug)
+  const CAMPANHA_SLUG = "cambio-automatico-roniisotton";
 
   // Reveal on scroll
   const revealEls = document.querySelectorAll('.reveal');
@@ -910,6 +912,7 @@
       data.pagina = 'lucrando-com-cambio-automatico';
       data.data_envio = new Date().toISOString();
       data.evento = 'lead_capture';
+      data.campanha_slug = CAMPANHA_SLUG;
 
       // Envia a captura do lead em segundo plano (não bloqueia a abertura do quiz)
       fetch(WEBHOOK_URL, {
@@ -1026,7 +1029,8 @@
         origem: (quizLead.origem||'') ,
         pagina: 'lucrando-com-cambio-automatico',
         data_envio: new Date().toISOString(),
-        evento: 'quiz_completed'
+        evento: 'quiz_completed',
+        campanha_slug: CAMPANHA_SLUG
       });
       fetch(WEBHOOK_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) }).catch(()=>{});
       clearTimeout(window.__quizRedirectTimer);
