@@ -885,6 +885,43 @@
   // Identificador desta campanha no Supabase (tabela_2_participacoes.campanha_slug)
   const CAMPANHA_SLUG = "cambio-automatico-roniisotton";
 
+  // ---- Captura de atribuição (UTMs + Facebook Click ID / Browser ID) ----
+  // Sem isso, o n8n recebe fbclid/fbp/fbc/utm_* sempre vazios e o Meta Ads
+  // não consegue atribuir a conversão à campanha/anúncio de origem.
+  function getCookie(name){
+    const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function getAttribution(){
+    const params = new URLSearchParams(window.location.search);
+    let stored = {};
+    try { stored = JSON.parse(localStorage.getItem('attr_data') || '{}'); } catch(e){}
+    const fields = ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbclid'];
+    let changed = false;
+    fields.forEach(f=>{
+      const v = params.get(f);
+      if(v && stored[f] !== v){ stored[f] = v; changed = true; }
+    });
+    if(changed){ try { localStorage.setItem('attr_data', JSON.stringify(stored)); } catch(e){} }
+
+    // _fbc: usa o cookie do Pixel se existir; senão monta a partir do fbclid capturado
+    let fbc = getCookie('_fbc');
+    if(!fbc && stored.fbclid){ fbc = 'fb.1.' + Date.now() + '.' + stored.fbclid; }
+    const fbp = getCookie('_fbp');
+
+    return {
+      utm_source: stored.utm_source || '',
+      utm_medium: stored.utm_medium || '',
+      utm_campaign: stored.utm_campaign || '',
+      utm_content: stored.utm_content || '',
+      utm_term: stored.utm_term || '',
+      fbclid: stored.fbclid || '',
+      fbp: fbp || '',
+      fbc: fbc || '',
+      page_url: window.location.href
+    };
+  }
+
   // Reveal on scroll
   const revealEls = document.querySelectorAll('.reveal');
   const io = new IntersectionObserver((entries)=>{
@@ -913,6 +950,7 @@
       data.data_envio = new Date().toISOString();
       data.evento = 'lead_capture';
       data.campanha_slug = CAMPANHA_SLUG;
+      Object.assign(data, getAttribution());
 
       // Envia a captura do lead em segundo plano (não bloqueia a abertura do quiz)
       fetch(WEBHOOK_URL, {
@@ -1032,6 +1070,7 @@
         evento: 'quiz_completed',
         campanha_slug: CAMPANHA_SLUG
       });
+      Object.assign(payload, getAttribution());
       fetch(WEBHOOK_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) }).catch(()=>{});
       clearTimeout(window.__quizRedirectTimer);
       window.__quizRedirectTimer = setTimeout(()=>{
